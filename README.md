@@ -1,60 +1,54 @@
-# ACSAI Downloader
+# acsai-downloader
 
-A simple, dedicated browser extension that scans the page [https://circus.francescodb.me/home](https://circus.francescodb.me/home) — the student portal for the **Sapienza University** course **ACSAI (Applied Computer Science and Artificial Intelligence – 33502)** — to automatically find downloadable attachments and save them as a single ZIP file.
+A dedicated Manifest V3 browser extension that scans [https://circus.francescodb.me](https://circus.francescodb.me) — the student portal for the **Sapienza University** course **ACSAI (Applied Computer Science and Artificial Intelligence – 33502)** — to find downloadable attachments and save them as a single ZIP archive.
 
 ## Requirements
 
-- Node.js 18+ (or 20+ recommended)
+- Node.js 20+
 - npm 9+
 
-## Install and Build
+## Install, build, and test
 
 ```bash
 npm ci
 npm run build
+npm run lint
+npm test
 ```
 
 This produces a `dist/` folder with the MV3 extension bundle.
 
 ## Load the extension
 
-### Chrome (and Chromium-based)
+### Chrome / Edge (Chromium-based)
 
-1. Open `chrome://extensions`.
-2. Enable "Developer mode".
-3. Click "Load unpacked" and select the `dist/` folder.
+1. Open `chrome://extensions` (or `edge://extensions`).
+2. Enable **Developer mode**.
+3. Click **Load unpacked** and select the `dist/` folder.
 
-### Microsoft Edge
-
-1. Open `edge://extensions`.
-2. Enable "Developer mode" (toggle in the left pane).
-3. Click "Load unpacked" and select the `dist/` folder.
-
-### Firefox (Temporary add-on)
+### Firefox (temporary add-on)
 
 1. Open `about:debugging#/runtime/this-firefox`.
-2. Click "Load Temporary Add-on".
-3. Pick the `dist/manifest.json` file.
-
-Notes:
-
-- Firefox temporary add-ons unload on browser restart. Repeat the steps to reload.
-- This project uses Manifest V3 with a background service worker.
-
-## Development tips
-
-- `npm run dev` starts Vite's dev server for rapid UI iteration, but the extension itself must be loaded from the built `dist/` output.
-- When you change code, rebuild with `npm run build`, then refresh the extension in your browser's extensions page.
+2. Click **Load Temporary Add-on**.
+3. Select `dist/manifest.json`.
 
 ## Permissions rationale
 
-- `activeTab` and `scripting`: to read the current page DOM and inject the content script that discovers attachments.
-- `downloads`: to save the generated ZIP file to your machine.
+- `https://circus.francescodb.me/*`: limits content script injection and host access strictly to the ACSAI portal.
+- `activeTab` and `scripting`: lets the popup scan and inject the attachment finder into already-open portal tabs after installation or reload.
+- `downloads`: saves the generated ZIP archive via the browser's download dialog.
+
+## Features
+
+- Preserves exact styled-components selectors with structural fallbacks if the portal markup changes.
+- Click, keyboard, or drag-select multiple attachments.
+- Deduplicates and sanitizes ZIP filenames and reports partial or failed downloads accurately.
+- Respects system light/dark mode with an optional manual override.
 
 ## Security & privacy
 
-- No analytics or telemetry.
-- No personal data is collected or transmitted.
+- No analytics, telemetry, or remote backend.
+- Content script runs only on `https://circus.francescodb.me/*` and exposes no web-accessible extension resources.
 
 ## License
 

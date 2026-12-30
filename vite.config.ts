@@ -7,6 +7,7 @@ import tailwindcss from '@tailwindcss/vite'
 const root = fileURLToPath(new URL('.', import.meta.url))
 
 export default defineConfig({
+  base: './',
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
@@ -21,9 +22,9 @@ export default defineConfig({
         content: resolve(root, 'src/content.ts'),
       },
       output: {
-        entryFileNames: `assets/[name].js`,
-        chunkFileNames: `assets/[name].js`,
-        assetFileNames: `assets/[name].[ext]`,
+        entryFileNames: 'assets/[name].js',
+        chunkFileNames: 'assets/[name].js',
+        assetFileNames: 'assets/[name].[ext]',
       },
     },
   },

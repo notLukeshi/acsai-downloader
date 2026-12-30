@@ -1,69 +1,100 @@
 interface Attachment {
-    id: string;
-    name: string;
-    size: string;
-    url: string;
+  id: string
+  name: string
+  size: string
+  url: string
+}
+
+declare global {
+  interface Window {
+    __acsaiDownloaderInstalled?: boolean
   }
-  
-  function findAttachments(): Attachment[] {
-    const attachments: Attachment[] = [];
-    const attachmentElements = document.querySelectorAll('.component-attachment');
+}
 
-    attachmentElements.forEach((element) => {
-      const linkElement = element.querySelector('a');
-      let name = '';
-      const nameSelectors = [
-        'strong.sc-bvgPty.flCNNv', // Specific selector from example
-        'strong', // Fallback to any strong
-        '.filename',
-        '[class*="name"]',
-        '[class*="title"]'
-      ];
-      for (const selector of nameSelectors) {
-        const nameElement = element.querySelector(selector);
-        if (nameElement?.textContent) {
-          name = nameElement.textContent.trim();
-          break;
-        }
-      }
+// Keep styled-components selectors first for current/legacy circus.francescodb.me markup,
+// followed by generic structural fallbacks if styles are regenerated.
+const NAME_SELECTORS = [
+  'strong.sc-bvgPty.flCNNv',
+  'strong',
+  '.filename',
+  '[class*="name"]',
+  '[class*="title"]',
+] as const
 
-      let size = '';
-      const sizeSelectors = [
-        'span.sc-kUdmhA.epNzMe', // Specific selector from example
-        '.sc-dcJsrY.dFYVzJ', // Original selector
-        '[class*="size"]',
-        '.file-size',
-        '[data-size]'
-      ];
-      
-      for (const selector of sizeSelectors) {
-        const sizeElement = element.querySelector(selector);
-        if (sizeElement?.textContent) {
-          size = sizeElement.textContent.trim();
-          break;
-        }
-      }
+const SIZE_SELECTORS = [
+  'span.sc-kUdmhA.epNzMe',
+  '.sc-dcJsrY.dFYVzJ',
+  '[class*="size"]',
+  '.file-size',
+  '[data-size]',
+] as const
 
-      if (linkElement && name) {
-        const url = linkElement.href;
-        const absoluteUrl = new URL(url, window.location.origin).href;
-
-        attachments.push({
-          id: absoluteUrl, // Use the absolute URL as a unique ID
-          name,
-          size,
-          url: absoluteUrl,
-        });
-      }
-    });
-  
-    return attachments;
+function resolveSafeHttpUrl(rawHref: string | null | undefined): string | null {
+  const trimmed = rawHref?.trim()
+  if (!trimmed) return null
+  try {
+    const parsed = new URL(trimmed, window.location.href)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
+    return parsed.href
+  } catch {
+    return null
   }
+}
 
-  chrome.runtime.onMessage.addListener((request: { action: string }, _sender, sendResponse) => {
-    if (request.action === 'findAttachments') {
-      const attachments = findAttachments();
-      sendResponse({ attachments });
+function findAttachments(): Attachment[] {
+  const attachments: Attachment[] = []
+  const seen = new Set<string>()
+  const attachmentElements = document.querySelectorAll('.component-attachment')
+
+  attachmentElements.forEach((element) => {
+    const linkElement = element.querySelector<HTMLAnchorElement>('a')
+    if (!linkElement) return
+
+    const absoluteUrl = resolveSafeHttpUrl(linkElement.getAttribute('href'))
+    if (!absoluteUrl || seen.has(absoluteUrl)) return
+
+    let name = ''
+    for (const selector of NAME_SELECTORS) {
+      const nameElement = element.querySelector(selector)
+      const text = nameElement?.textContent?.trim()
+      if (text) {
+        name = text
+        break
+      }
     }
-    return true;
-  });
+    if (!name) {
+      name = linkElement.getAttribute('download')?.trim() || linkElement.textContent?.trim() || ''
+    }
+    if (!name) return
+
+    let size = ''
+    for (const selector of SIZE_SELECTORS) {
+      const sizeElement = element.querySelector(selector)
+      const value = sizeElement?.textContent?.trim() || sizeElement?.getAttribute('data-size')?.trim()
+      if (value) {
+        size = value
+        break
+      }
+    }
+
+    seen.add(absoluteUrl)
+    attachments.push({
+      id: absoluteUrl,
+      name,
+      size,
+      url: absoluteUrl,
+    })
+  })
+
+  return attachments
+}
+
+if (!window.__acsaiDownloaderInstalled) {
+  window.__acsaiDownloaderInstalled = true
+  chrome.runtime.onMessage.addListener((request: { action?: string } | undefined, sender, sendResponse) => {
+    if (sender.id !== chrome.runtime.id) return false
+    if (request?.action !== 'findAttachments') return false
+    sendResponse({ attachments: findAttachments() })
+    return false
+  })
+}
